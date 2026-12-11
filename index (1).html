@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameFinder - Games, Ratings and Steam Prices</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="#">GameFinder</a>
+  <nav><a href="#library">Library</a><a href="#play">Play</a></nav>
+</header>
+
+<section class="hero">
+  <h1>Find your next game</h1>
+  <p>Ratings, Steam prices, and reviews for every game in one place. Add your own games, edit them, and write your own reviews.</p>
+  <input id="q" type="search" placeholder="Search by game name..." aria-label="Search">
+</section>
+
+<main id="library">
+  <div class="bar">
+    <select id="genre" aria-label="Genre"></select>
+    <select id="sort" aria-label="Sort">
+      <option value="rating">Top rated</option>
+      <option value="cheap">Cheapest</option>
+      <option value="name">Name</option>
+    </select>
+    <span class="sp"></span>
+    <button data-act="new">+ Add game</button>
+    <button class="ghost" data-act="export">Download list (JSON)</button>
+    <button class="ghost" data-act="reset">Reset to defaults</button>
+  </div>
+  <div id="grid" class="grid"></div>
+</main>
+
+<section id="play">
+  <h2>Take a break: Snake</h2>
+  <p>Eat the yellow squares and avoid the walls and your own tail. Use the arrow keys or WASD.</p>
+  <div class="arcade">
+    <canvas id="cv" width="400" height="400" aria-label="Snake game"></canvas>
+    <div class="side">
+      <div class="score">Score: <b id="score">0</b> &nbsp; Best: <b id="best">0</b></div>
+      <button id="start">Start / Restart</button>
+      <div class="pad">
+        <button data-d="u" aria-label="Up">&#9650;</button>
+        <button data-d="l" aria-label="Left">&#9664;</button>
+        <button data-d="r" aria-label="Right">&#9654;</button>
+        <button data-d="d" aria-label="Down">&#9660;</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>Prices and ratings here are approximate samples. Change them with the Edit button. Download opens the game's official Steam page.</footer>
+
+<dialog id="detail"></dialog>
+<dialog id="editor"></dialog>
+
+<script>
+const KEY = 'gamefinder.v1';
+const seed = [
+  {id:1,name:'Hades',genre:'Action',rating:9.5,price:24.99,appid:1145360,desc:'A fast roguelike where you fight your way out of the underworld with a different mix of weapons and powers every run.',reviews:[{by:'Ahmed',text:'The combat feels great and the story grows with every attempt.'},{by:'Sara',text:'One of the best indie games ever made. Highly recommended.'}]},
+  {id:2,name:'Elden Ring',genre:'RPG',rating:9.0,price:59.99,appid:1245620,desc:'A huge open world from the makers of Dark Souls, full of exploration, challenge, and tough bosses.',reviews:[{by:'Karim',text:'The world is stunning, but it can be brutal for beginners.'}]},
+  {id:3,name:'Stardew Valley',genre:'Simulation',rating:9.4,price:14.99,appid:413150,desc:'You inherit an old farm. Grow crops, fish, and get to know the townspeople in a relaxing game.',reviews:[{by:'Mona',text:'So calming, and very addictive.'}]},
+  {id:4,name:'Hollow Knight',genre:'Adventure',rating:9.2,price:14.99,appid:367520,desc:'A hand-drawn metroidvania set in a mysterious underground kingdom of insects.',reviews:[{by:'Youssef',text:'Beautiful art and music, and tons of content for a low price.'}]},
+  {id:5,name:'The Witcher 3',genre:'RPG',rating:9.6,price:39.99,appid:292030,desc:'Play as Geralt, a monster hunter, in a story with expertly written quests and side missions.',reviews:[{by:'Hany',text:'The best story I have seen in any RPG.'}]},
+  {id:6,name:'Portal 2',genre:'Puzzle',rating:9.3,price:9.99,appid:620,desc:'Physics puzzles built around portals, with great humor and co-op play.',reviews:[]},
+  {id:7,name:'Counter-Strike 2',genre:'Shooter',rating:8.0,price:0,appid:730,desc:'Competitive 5v5 tactical shooter, free to play on Steam.',reviews:[]}
+];
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hue = s => [...s].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+const priceTxt = g => g.price > 0 ? '$' + Number(g.price).toFixed(2) : 'Free';
+const steam = g => g.appid ? 'https://store.steampowered.com/app/' + g.appid : 'https://store.steampowered.com/search/?term=' + encodeURIComponent(g.name);
+
+function load() {
+  try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch (e) {}
+  return structuredClone(seed);
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(games)); } catch (e) {} }
+let games = load();
+
+function card(g) {
+  const n = g.reviews.length;
+  return `<article class="card">
+    <div class="cover" style="--h:${hue(g.name)}"><span>${esc(g.name[0])}</span></div>
+    <div class="body">
+      <h3>${esc(g.name)}</h3>
+      <p class="meta">${esc(g.genre)}</p>
+      <div class="rate"><b>${Number(g.rating).toFixed(1)}</b><i style="--p:${g.rating * 10}%"></i></div>
+      <div class="row"><strong class="price">${priceTxt(g)}</strong><span class="rv">${n} ${n === 1 ? 'review' : 'reviews'}</span></div>
+      <div class="acts">
+        <button data-act="open" data-id="${g.id}">Details</button>
+        <button class="ghost" data-act="edit" data-id="${g.id}">Edit</button>
+        <a class="btn steam" href="${steam(g)}" target="_blank" rel="noopener">Download on Steam</a>
+      </div>
+    </div></article>`;
+}
+
+function render() {
+  const q = $('#q').value.trim().toLowerCase(), gen = $('#genre').value, sort = $('#sort').value;
+  const genres = [...new Set(games.map(g => g.genre))];
+  $('#genre').innerHTML = '<option value="">All genres</option>' + genres.map(x => `<option ${x === gen ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  let list = games.filter(g => g.name.toLowerCase().includes(q) && (!gen || g.genre === gen));
+  list.sort(sort === 'cheap' ? (a, b) => a.price - b.price : sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.rating - a.rating);
+  $('#grid').innerHTML = list.length ? list.map(card).join('') : '<div class="empty">No games match your search. Try another search or press "Add game".</div>';
+}
+
+function openDetail(id) {
+  const g = games.find(x => x.id == id); if (!g) return;
+  $('#detail').innerHTML = `
+    <h2>${esc(g.name)}</h2>
+    <div class="facts"><span>Genre: <b>${esc(g.genre)}</b></span><span>Rating: <b>${Number(g.rating).toFixed(1)}/10</b></span><span>Price: <b>${priceTxt(g)}</b></span></div>
+    <p>${esc(g.desc)}</p>
+    <h3>Reviews (${g.reviews.length})</h3>
+    ${g.reviews.map(r => `<div class="rev"><small>${esc(r.by)}</small><br>${esc(r.text)}</div>`).join('') || '<p class="rv">No reviews yet. Write the first one.</p>'}
+    <form id="rvForm" data-id="${g.id}">
+      <label>Your name<input name="by" required maxlength="30"></label>
+      <label>Your review<textarea name="text" rows="3" required maxlength="300"></textarea></label>
+      <div class="end">
+        <a class="btn steam" href="${steam(g)}" target="_blank" rel="noopener">Download on Steam</a>
+        <button>Post review</button>
+        <button type="button" class="ghost" data-act="close">Close</button>
+      </div>
+    </form>`;
+  $('#detail').showModal();
+}
+
+function openEditor(id) {
+  const g = id ? games.find(x => x.id == id) : {name:'', genre:'', rating:8, price:0, appid:'', desc:''};
+  $('#editor').innerHTML = `
+    <h2>${id ? 'Edit game' : 'Add game'}</h2>
+    <form id="edForm" data-id="${id || ''}">
+      <label>Name<input name="name" required maxlength="60" value="${esc(g.name)}"></label>
+      <div class="two">
+        <label>Genre<input name="genre" required maxlength="20" value="${esc(g.genre)}"></label>
+        <label>Steam app ID (optional)<input name="appid" type="number" min="0" value="${esc(g.appid)}"></label>
+      </div>
+      <div class="two">
+        <label>Rating out of 10<input name="rating" type="number" min="0" max="10" step="0.1" required value="${g.rating}"></label>
+        <label>Price in USD (0 = free)<input name="price" type="number" min="0" step="0.01" required value="${g.price}"></label>
+      </div>
+      <label>Description<textarea name="desc" rows="3" maxlength="300">${esc(g.desc)}</textarea></label>
+      <div class="end">
+        ${id ? '<button type="button" class="danger" data-act="del" data-id="' + id + '">Delete game</button>' : ''}
+        <button>Save</button>
+        <button type="button" class="ghost" data-act="close">Cancel</button>
+      </div>
+    </form>`;
+  $('#editor').showModal();
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act, id = b.dataset.id;
+  if (a === 'open') openDetail(id);
+  else if (a === 'edit') openEditor(id);
+  else if (a === 'new') openEditor();
+  else if (a === 'close') b.closest('dialog').close();
+  else if (a === 'del') {
+    if (b.dataset.sure) { games = games.filter(g => g.id != id); save(); $('#editor').close(); render(); }
+    else { b.dataset.sure = 1; b.textContent = 'Click again to confirm'; }
+  } else if (a === 'reset') {
+    if (b.dataset.sure) { games = structuredClone(seed); save(); render(); b.textContent = 'Reset to defaults'; delete b.dataset.sure; }
+    else { b.dataset.sure = 1; b.textContent = 'Click again to confirm'; }
+  } else if (a === 'export') {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(games, null, 2)], {type: 'application/json'}));
+    const l = document.createElement('a'); l.href = url; l.download = 'games.json'; l.click(); URL.revokeObjectURL(url);
+  }
+});
+
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, d = Object.fromEntries(new FormData(f));
+  if (f.id === 'rvForm') {
+    const g = games.find(x => x.id == f.dataset.id);
+    g.reviews.push({by: d.by.trim(), text: d.text.trim()});
+    save(); render(); openDetail(g.id);
+  } else if (f.id === 'edForm') {
+    const obj = {name: d.name.trim(), genre: d.genre.trim(), rating: Math.min(10, Math.max(0, +d.rating)), price: Math.max(0, +d.price), appid: d.appid ? +d.appid : '', desc: d.desc.trim()};
+    if (f.dataset.id) Object.assign(games.find(x => x.id == f.dataset.id), obj);
+    else games.push({id: Date.now(), reviews: [], ...obj});
+    save(); $('#editor').close(); render();
+  }
+});
+
+['#q', '#genre', '#sort'].forEach(s => $(s).addEventListener('input', render));
+render();
+
+/* ---------- Snake ---------- */
+const cv = $('#cv'), cx = cv.getContext('2d'), N = 20, S = cv.width / N;
+let sn, dir, food, score = 0, best = 0, timer = null;
+function put() { do { food = {x: Math.random() * N | 0, y: Math.random() * N | 0}; } while (sn.some(p => p.x === food.x && p.y === food.y)); }
+function start() {
+  sn = [{x:10,y:10},{x:9,y:10},{x:8,y:10}]; dir = {x:1,y:0}; score = 0; $('#score').textContent = 0;
+  put(); clearInterval(timer); timer = setInterval(tick, 110); draw();
+}
+function tick() {
+  const h = {x: sn[0].x + dir.x, y: sn[0].y + dir.y};
+  if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N || sn.some(p => p.x === h.x && p.y === h.y)) {
+    clearInterval(timer); timer = null; best = Math.max(best, score); $('#best').textContent = best; draw(true); return;
+  }
+  sn.unshift(h);
+  if (h.x === food.x && h.y === food.y) { score++; $('#score').textContent = score; put(); } else sn.pop();
+  draw();
+}
+function draw(over) {
+  cx.fillStyle = '#20234a'; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.fillStyle = '#ffc857'; cx.fillRect(food.x * S + 3, food.y * S + 3, S - 6, S - 6);
+  sn.forEach((p, i) => { cx.fillStyle = i ? '#5ee6b8' : '#b8ffe6'; cx.fillRect(p.x * S + 1, p.y * S + 1, S - 2, S - 2); });
+  if (over) {
+    cx.fillStyle = 'rgba(22,24,46,.8)'; cx.fillRect(0, 0, cv.width, cv.height);
+    cx.fillStyle = '#eef0fc'; cx.font = '700 28px Sora, sans-serif'; cx.textAlign = 'center';
+    cx.fillText('Game over! Score: ' + score, cv.width / 2, cv.height / 2);
+  }
+}
+const dirs = {u:{x:0,y:-1}, d:{x:0,y:1}, l:{x:-1,y:0}, r:{x:1,y:0}};
+function turn(k) { const n = dirs[k]; if (n && timer && (n.x !== -dir.x || n.y !== -dir.y)) dir = n; }
+const keys = {ArrowUp:'u', ArrowDown:'d', ArrowLeft:'l', ArrowRight:'r', w:'u', s:'d', a:'l', d:'r'};
+document.addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || !keys[e.key]) return;
+  if (timer) e.preventDefault();
+  turn(keys[e.key]);
+});
+document.querySelectorAll('.pad button').forEach(b => b.addEventListener('click', () => turn(b.dataset.d)));
+$('#start').addEventListener('click', start);
+sn = [{x:10,y:10},{x:9,y:10},{x:8,y:10}]; dir = {x:1,y:0}; put(); draw();
+</script>
+</body>
+</html>
