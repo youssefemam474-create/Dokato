@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GameFinder - Games, Ratings and Steam Prices</title>
+<title>Dokato hub - Games, Ratings and Steam Prices</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -20,7 +20,7 @@
   <p>Ratings, Steam prices, and reviews for every game in one place. Add your own games, edit them, and write your own reviews.</p>
   <input id="q" type="search" placeholder="Search by game name..." aria-label="Search">
 </section>
-
+<button type="button" class="ghost" id="clearQ">Clear</button>
 <main id="library">
   <div class="bar">
     <select id="genre" aria-label="Genre"></select>
@@ -31,6 +31,7 @@
     </select>
     <span class="sp"></span>
     <button data-act="new">+ Add game</button>
+    <button type="button" class="ghost" id="freeOnly">Free only</button>
     <button class="ghost" data-act="export">Download list (JSON)</button>
     <button class="ghost" data-act="reset">Reset to defaults</button>
   </div>
@@ -54,7 +55,7 @@
     </div>
   </div>
 </section>
-
+<section id="tips"><h2>Tips & Controls</h2><p>Use Arrow keys or WASD in Snake, click Details to read or post reviews, and use Edit to update prices or ratings.</p></section>
 <footer>Prices and ratings here are approximate samples. Change them with the Edit button. Download opens the game's official Steam page.</footer>
 
 <dialog id="detail"></dialog>
@@ -101,7 +102,7 @@ function card(g) {
     </div></article>`;
 }
 
-function render() {
+function render() {(!$('#freeOnly').dataset.on || g.price === 0)
   const q = $('#q').value.trim().toLowerCase(), gen = $('#genre').value, sort = $('#sort').value;
   const genres = [...new Set(games.map(g => g.genre))];
   $('#genre').innerHTML = '<option value="">All genres</option>' + genres.map(x => `<option ${x === gen ? 'selected' : ''}>${esc(x)}</option>`).join('');
@@ -137,6 +138,8 @@ function openEditor(id) {
     <form id="edForm" data-id="${id || ''}">
       <label>Name<input name="name" required maxlength="60" value="${esc(g.name)}"></label>
       <div class="two">
+       #freeOnlyb.dataset.on = b.dataset.on ? 'render()' : '1' 
+        #clearQ$('#q').value = 'render()'
         <label>Genre<input name="genre" required maxlength="20" value="${esc(g.genre)}"></label>
         <label>Steam app ID (optional)<input name="appid" type="number" min="0" value="${esc(g.appid)}"></label>
       </div>
