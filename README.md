@@ -1,0 +1,1 @@
+Discover Your Next Game. Search thousands of titles across every platform, from PC and console to mobile. Filter by genre, price, rating, or release date, compare deals from top stores, and read honest reviews. Whether you want a hidden indie gem or the latest blockbuster, find the perfect game in seconds.
